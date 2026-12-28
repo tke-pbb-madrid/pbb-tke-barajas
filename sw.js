@@ -46,6 +46,8 @@ self.addEventListener("fetch",e=>{const q=e.request;if(q.method!=="GET")return;c
    e.respondWith((async()=>{const c=await caches.open(CD);const m=await c.match(q.url);if(m&&(m.type!=="opaque"||q.mode==="no-cors"))return m;const r=await fetch(q);if(r.ok||r.type==="opaque")e.waitUntil(c.put(q.url,r.clone()));return r})());return}
  const s=u.origin+u.pathname;if(!s.startsWith(BASE))return;const ruta=decodeURIComponent(s.slice(BASE.length));
  /* con la app aún pública, la carpeta de prueba /acceso/ no toca nada de fuera de ella (su alcance es solo esa carpeta) */
+ /* antigua dirección de prueba …/acceso/ → la de siempre */
+ if(q.mode==="navigate"&&/^acceso(\/|$)/.test(ruta)){e.respondWith(Response.redirect(BASE+u.search,302));return}
  if(q.mode==="navigate"&&(ruta===""||ruta==="index.html")){e.respondWith((async()=>await pase()?sirve("index.html"):entrada())());return}
  if(PUB.has(ruta)){if(ruta==="sw.js")return;e.respondWith((async()=>{const c=await caches.open(CS);const red=fetch(q).then(r=>{if(r.ok)c.put(clave("p/"+ruta),r.clone());return r});let r=null;try{r=await red}catch(x){}/* sin red o con un error del servidor: la última copia buena */return r&&r.ok?r:(await c.match(clave("p/"+ruta)))||r||Response.error()})());return}
  if(ruta==="version.json"){e.respondWith(version());return}
