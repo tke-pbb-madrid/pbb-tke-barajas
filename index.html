@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><!-- pbb-acceso -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<title>TKE MAINTENANCE</title><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1014"><meta name="apple-mobile-web-app-title" content="TKE MAINTENANCE">
+<style>*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;min-height:100vh;min-height:100dvh;background:#0e1014;color:#e9ecf1;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+main{width:100%;max-width:380px}img{display:block;width:84px;height:84px;border-radius:18px;margin:0 auto 14px}h1{font-size:20px;margin:0;text-align:center;letter-spacing:.5px}.s{text-align:center;color:#a5adbb;font-size:14px;margin:2px 0 24px}
+label{display:block;font-size:14px;color:#c3c9d4;margin:14px 0 5px}input{width:100%;padding:13px;border-radius:10px;border:1px solid #3a4150;background:#171a21;color:#fff;font:inherit}
+button{width:100%;min-height:48px;border-radius:10px;border:0;font:700 16px system-ui,sans-serif;cursor:pointer;margin-top:16px;background:#ff7a1a;color:#111}button.b{background:transparent;color:#c3c9d4;border:1px solid #3a4150;font-weight:600;font-size:15px;margin-top:10px}button:disabled{opacity:.6}
+input:focus-visible,button:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}#m{margin-top:14px;min-height:1.4em;color:#ffc9a3;text-align:center}
+.ba{height:6px;border-radius:3px;background:#262b36;overflow:hidden;margin-top:18px}.ba i{display:block;height:100%;width:0;background:#ff7a1a;transition:width .15s}[hidden]{display:none!important}</style></head>
+<body><main><img src="icon-192.png" alt=""><h1>TKE MAINTENANCE</h1><div class="s">Passenger Boarding Bridges</div>
+<form id="fl" hidden><label for="l_e">Correo</label><input id="l_e" type="email" autocomplete="username" required><label for="l_p">Contraseña</label><input id="l_p" type="password" autocomplete="current-password" required><button id="be">Entrar</button><button type="button" class="b" id="bo">¿Has olvidado la contraseña?</button></form>
+<form id="fn" hidden><label for="n1">Contraseña nueva (mínimo 6 caracteres)</label><input id="n1" type="password" autocomplete="new-password" minlength="6" required><label for="n2">Repítela</label><input id="n2" type="password" autocomplete="new-password" required><button>Guardar contraseña</button></form>
+<div class="ba" id="ba" hidden><i></i></div><div id="m" role="status">Comprobando…</div>
+<button class="b" id="br" hidden>Reintentar</button><button class="b" id="bs" hidden>Cerrar sesión</button></main>
+<script src="config.js"></script>
+<script>
+(function(){"use strict";
+const $=i=>document.getElementById(i),di=t=>{$("m").textContent=t||""},ve=(...a)=>["fl","fn","ba","br","bs"].forEach(i=>$(i).hidden=!a.includes(i));
+const plazo=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error("tiempo")),ms))]);
+let sb=null,reg=null;
+const script=u=>new Promise((s,n)=>{const x=document.createElement("script");x.src=u;x.onload=s;x.onerror=n;document.head.appendChild(x)});
+/* sesión guardada en el móvil (la misma que usa la app) */
+const guardada=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)&&/refresh_token/.test(localStorage.getItem(k)||""))}catch(e){return false}};
+const habla=(d,avance,ms)=>new Promise((s,n)=>{const c=new MessageChannel();let t=setTimeout(()=>n(new Error("tiempo")),ms||8000);c.port1.onmessage=e=>{const x=e.data;clearTimeout(t);if(x.n!=null&&!x.ok){t=setTimeout(()=>n(new Error("tiempo")),45000);avance&&avance(x);return}x.error?n(new Error(x.error)):s(x)};reg.active.postMessage(d,[c.port2])});
+async function preparaSW(){if(!("serviceWorker"in navigator)||typeof DecompressionStream=="undefined")throw new Error("Este navegador no sirve para la app. Actualiza el teléfono y usa Safari (iPhone) o Chrome (Android), sin modo privado.");
+ reg=await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
+ for(let i=0;i<40;i++){if(reg.active)try{const r=await habla({t:"hola"},null,700);if(r.acceso)return}catch(e){}else await new Promise(r=>setTimeout(r,250));if(i==4)reg.update().catch(()=>{})}
+ throw new Error("No se ha podido preparar la app en este teléfono. Cierra la app del todo y ábrela otra vez.")}
+/* tope de aperturas seguidas, para no quedarse dando vueltas si algo falla */
+function vueltas(){let L=[];try{L=JSON.parse(sessionStorage.getItem("pbb_ab")||"[]").filter(t=>Date.now()-t<40000)}catch(e){}L.push(Date.now());try{sessionStorage.setItem("pbb_ab",JSON.stringify(L))}catch(e){}return L.length}
+async function abre(){if(vueltas()>4)throw new Error("La app no termina de abrirse.");await habla({t:"pase"});
+ try{const u=new URL(location.href);if(u.searchParams.has("recupera")||/access_token|type=recovery/.test(u.hash)){u.searchParams.delete("recupera");u.hash="";history.replaceState(null,"",u.href)}}catch(e){}location.reload()}
+async function sinRed(){const h=await habla({t:"hay"}).catch(()=>({}));if(guardada()&&h.v){di("Sin conexión: se abre la última versión descargada.");await abre();return true}return false}
+async function entra(ses){ve("ba");di("Comprobando la cuenta…");let r;
+ try{r=await plazo(fetch(PBB.url+"/rest/v1/app_publicada?select=v,files&order=id.desc&limit=1",{headers:{apikey:PBB.key,Authorization:"Bearer "+ses.access_token},cache:"no-store"}),12000)}catch(e){if(await sinRed())return;throw new Error("Sin conexión. Comprueba la cobertura.")}
+ if(r.status==401){await sb.auth.signOut({scope:"local"});login("La sesión ha caducado. Entra otra vez.");return}
+ if(!r.ok){if(await sinRed())return;throw new Error("El servidor no responde ("+r.status+").")}
+ const j=await r.json();if(!j.length){await habla({t:"purga"}).catch(()=>{});ve("br","bs");di("Tu cuenta no está dada de alta en la app. Avisa al administrador.");return}
+ await habla({t:"prepara",v:j[0].v,files:j[0].files,token:ses.access_token},x=>{if(x.de){di("Descargando la app… "+Math.round(100*x.n/x.de)+" %");$("ba").firstChild.style.width=100*x.n/x.de+"%"}},45000);
+ di("Abriendo…");await abre()}
+function login(t){ve("fl");di(t||"")}
+function falla(e){ve("br","bs");di((e&&e.message)||"No se ha podido abrir la app.")}
+$("fl").onsubmit=async e=>{e.preventDefault();const b=$("be");b.disabled=true;di("Entrando…");try{const r=await sb.auth.signInWithPassword({email:$("l_e").value.trim(),password:$("l_p").value});
+  if(r.error)di(r.error.status===400||/invalid|credentials/i.test(r.error.message||"")?"Usuario o contraseña incorrectos":"No se ha podido entrar. Comprueba la cobertura y vuelve a intentarlo.");else{$("l_p").value="";await entra(r.data.session)}}catch(x){falla(x)}finally{b.disabled=false}};
+$("bo").onclick=async()=>{const m=$("l_e").value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){di("Escribe tu correo arriba y vuelve a pulsar.");$("l_e").focus();return}di("Enviando el correo…");
+ const r=await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname+"?recupera=1"});di(r.error?"No se ha podido enviar el correo. Inténtalo más tarde.":"Si la cuenta existe, te llegará un correo. Ábrelo en este teléfono y pulsa el enlace. Mira también en Spam.")};
+$("fn").onsubmit=async e=>{e.preventDefault();if($("n1").value!==$("n2").value){di("Las dos contraseñas no coinciden.");return}di("Guardando…");const r=await sb.auth.updateUser({password:$("n1").value});if(r.error){di("No se ha podido cambiar. Pide otro correo de recuperación.");return}
+ try{await entra((await sb.auth.getSession()).data.session)}catch(x){falla(x)}};
+$("br").onclick=()=>{try{sessionStorage.removeItem("pbb_ab")}catch(e){}location.reload()};
+$("bs").onclick=async()=>{try{await sb.auth.signOut({scope:"local"})}catch(e){}try{await habla({t:"token",token:""},null,300)}catch(e){}login("")};
+(async()=>{try{const recu=/[?&]recupera=1/.test(location.search)||/type=recovery/.test(location.hash);await preparaSW();
+  if(!navigator.onLine&&await sinRed())return;
+  for(const u of PBB.lib){if(window.supabase)break;try{await plazo(script(u),10000)}catch(e){}}
+  if(!window.supabase){if(await sinRed())return;throw new Error("Sin conexión. Comprueba la cobertura.")}
+  sb=supabase.createClient(PBB.url,PBB.key);let s=null;try{s=(await plazo(sb.auth.getSession(),12000)).data.session}catch(e){if(await sinRed())return}
+  if(recu&&s){ve("fn");di("Escribe tu contraseña nueva.");return}
+  if(recu){login("El enlace ha caducado o ya se usó. Pide otro con «¿Has olvidado la contraseña?».");return}
+  if(s)await entra(s);else if(guardada()&&await sinRed())return;else login("")}catch(e){falla(e)}})();
+})();
+</script></body></html>
