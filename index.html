@@ -50,7 +50,7 @@ $("fn").onsubmit=async e=>{e.preventDefault();if($("n1").value!==$("n2").value){
  try{await entra((await sb.auth.getSession()).data.session)}catch(x){falla(x)}};
 $("br").onclick=()=>{try{sessionStorage.removeItem("pbb_ab")}catch(e){}location.reload()};
 $("bs").onclick=async()=>{try{await sb.auth.signOut({scope:"local"})}catch(e){}try{await habla({t:"token",token:""},null,300)}catch(e){}login("")};
-(async()=>{try{const recu=/[?&]recupera=1/.test(location.search)||/type=recovery/.test(location.hash);await preparaSW();
+(async()=>{try{if(!self.PBB)throw new Error("No se ha podido cargar la entrada. Comprueba la cobertura y pulsa Reintentar.");const recu=/[?&]recupera=1/.test(location.search)||/type=recovery/.test(location.hash);await preparaSW();
   if(!navigator.onLine&&await sinRed())return;
   for(const u of PBB.lib){if(window.supabase)break;try{await plazo(script(u),10000)}catch(e){}}
   if(!window.supabase){if(await sinRed())return;throw new Error("Sin conexión. Comprueba la cobertura.")}
