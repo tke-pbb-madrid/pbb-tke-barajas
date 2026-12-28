@@ -6,7 +6,7 @@
    · Cada archivo se guarda por su huella (sha-256): al salir una versión solo se descarga lo que ha cambiado.
    · Sin cobertura se abre la última versión descargada. Además: notificaciones push, igual que antes. */
 importScripts("config.js");
-const BASE=new URL("./",self.location.href).href,CF="pbb-acceso-f",CS="pbb-acceso-s",CD="pbb-acceso-cdn",PASE=30000;
+const BASE=new URL("./",self.location.href).href,CF="pbb-acceso-f",CS="pbb-acceso-s",CD="pbb-acceso-cdn",CI="pbb-acceso-fotos",PASE=30000;
 const TIPO={html:"text/html; charset=utf-8",js:"application/javascript; charset=utf-8",json:"application/json; charset=utf-8",webmanifest:"application/manifest+json",css:"text/css; charset=utf-8",svg:"image/svg+xml",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",ico:"image/x-icon",pdf:"application/pdf",txt:"text/plain; charset=utf-8",md:"text/plain; charset=utf-8",mp3:"audio/mpeg",wav:"audio/wav"};
 const PUB=new Set(["sw.js","config.js","icon-180.png","icon-192.png","icon-512.png","manifest.webmanifest"]);
 const clave=k=>BASE+"__e/"+k;
@@ -21,7 +21,7 @@ self.addEventListener("install",()=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil((async()=>{if(!/\/acceso\/$/.test(BASE)){for(const k of await caches.keys())if(/^pbb-tke-v/.test(k))await caches.delete(k)}await self.clients.claim()})()));
 
 const baja=(sha,tk)=>fetch(PBB.url+"/storage/v1/object/authenticated/app/f/"+sha,{headers:{apikey:PBB.key,Authorization:"Bearer "+tk},cache:"no-store"});
-const pideToken=async()=>{const cs=await self.clients.matchAll({type:"window",includeUncontrolled:true});if(!cs.length)return"";const viejo=TOK;TOK="";cs.forEach(c=>c.postMessage({t:"pideToken"}));
+let PIDE=null;const pideToken=()=>PIDE||(PIDE=pideT().finally(()=>{PIDE=null}));const pideT=async()=>{const cs=await self.clients.matchAll({type:"window",includeUncontrolled:true});if(!cs.length)return"";const viejo=TOK;TOK="";cs.forEach(c=>c.postMessage({t:"pideToken"}));
  for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,100));if(TOK)return TOK}TOK=viejo;return""};
 /* un archivo por su huella: del móvil o, si falta, del almacén privado */
 async function trae(f,insiste){const c=await caches.open(CF),k=BASE+"__f/"+f[0];const m=await c.match(k);if(m)return m;
@@ -29,6 +29,14 @@ async function trae(f,insiste){const c=await caches.open(CF),k=BASE+"__f/"+f[0];
  if(!r.ok)throw new Error("HTTP "+r.status);
  const cuerpo=f[1]?await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer():await r.arrayBuffer();
  const res=new Response(cuerpo,{headers:{"Content-Length":String(cuerpo.byteLength)}});await c.put(k,res.clone());return res}
+/* v1458: fotos de componentes. En las fichas sigue su dirección de siempre (…/object/public/componentes/…), pero el almacén es privado:
+   se piden aquí con la sesión y se guardan en el móvil (cada foto tiene un nombre único, no cambia) */
+const FOTO=PBB.url+"/storage/v1/object/public/componentes/";
+async function foto(url){const c=await caches.open(CI),k=url.split("?")[0],m=await c.match(k);if(m)return m;
+ const pide=t=>fetch(k.replace("/object/public/","/object/authenticated/"),{headers:{apikey:PBB.key,Authorization:"Bearer "+t}});
+ try{let t=await token();if(!t)t=await pideToken();if(!t)return new Response("Sin sesión",{status:401});let r=await pide(t);if(!r.ok){const n=await pideToken();if(n&&n!==t)r=await pide(n)}
+  if(!r.ok)return new Response("No disponible",{status:r.status});
+  const res=new Response(await r.arrayBuffer(),{headers:{"Content-Type":r.headers.get("Content-Type")||"image/jpeg"}});try{await c.put(k,res.clone())}catch(e){/* sin sitio en el móvil: se enseña igual */}return res}catch(e){return Response.error()}}
 async function sirve(ruta){const M=await manifiesto();const f=M&&M.files[ruta];if(!f)return new Response("No encontrado",{status:404});
  try{const r=await trae(f,true);return new Response(r.body,{headers:{"Content-Type":TIPO[ruta.split(".").pop().toLowerCase()]||"application/octet-stream","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}})}
  catch(e){return Response.error()}}
@@ -42,6 +50,7 @@ async function entrada(){const c=await caches.open(CS),k=clave("entrada");const 
 async function pase(){const p=await lee("pase");if(!p)return false;await quita("pase");return Date.now()-p<PASE&&!!(await manifiesto())}
 
 self.addEventListener("fetch",e=>{const q=e.request;if(q.method!=="GET")return;const u=new URL(q.url);
+ if(q.url.startsWith(FOTO)){e.respondWith(foto(q.url));return}
  if(u.origin!==self.location.origin){if(/^(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname)&&/@\d|\/\d+\.\d+/.test(u.pathname))
    e.respondWith((async()=>{const c=await caches.open(CD);const m=await c.match(q.url);if(m&&(m.type!=="opaque"||q.mode==="no-cors"))return m;const r=await fetch(q);if(r.ok||r.type==="opaque")e.waitUntil(c.put(q.url,r.clone()));return r})());return}
  const s=u.origin+u.pathname;if(!s.startsWith(BASE))return;const ruta=decodeURIComponent(s.slice(BASE.length));
@@ -58,7 +67,7 @@ self.addEventListener("message",e=>{const d=e.data||{},p=e.ports&&e.ports[0],di=
  else if(d.t==="token"){TOK=d.token||"";e.waitUntil(TOK?pon("tok",TOK):quita("tok"))}
  else if(d.t==="hay")e.waitUntil((async()=>{const M=await manifiesto();di({v:M?M.v:""})})());
  else if(d.t==="pase")e.waitUntil((async()=>{await pon("pase",Date.now());di({ok:1})})());
- else if(d.t==="purga")e.waitUntil((async()=>{MAN=null;TOK="";await caches.delete(CF);for(const k of["man","tok","pase"])await quita(k);di({ok:1})})());
+ else if(d.t==="purga")e.waitUntil((async()=>{MAN=null;TOK="";await caches.delete(CF);await caches.delete(CI);for(const k of["man","tok","pase"])await quita(k);di({ok:1})})());
  else if(d.t==="prepara")e.waitUntil((async()=>{try{TOK=d.token;await pon("tok",TOK);
    const L=Object.entries(d.files).filter(([r,f])=>f[2]).map(x=>x[1]),c=await caches.open(CF),hay=new Set((await c.keys()).map(r=>r.url.split("/__f/")[1]));
    const falta=[...new Map(L.filter(f=>!hay.has(f[0])).map(f=>[f[0],f])).values()];let n=0,i=0,err=null;di({n,de:falta.length});
