@@ -7,7 +7,7 @@
 main{width:100%;max-width:380px}img{display:block;width:84px;height:84px;border-radius:18px;margin:0 auto 14px}h1{font-size:20px;margin:0;text-align:center;letter-spacing:.5px}.s{text-align:center;color:#a5adbb;font-size:14px;margin:2px 0 24px}
 label{display:block;font-size:14px;color:#c3c9d4;margin:14px 0 5px}input{width:100%;padding:13px;border-radius:10px;border:1px solid #3a4150;background:#171a21;color:#fff;font:inherit}
 button{width:100%;min-height:48px;border-radius:10px;border:0;font:700 16px system-ui,sans-serif;cursor:pointer;margin-top:16px;background:#ff7a1a;color:#111}button.b{background:transparent;color:#c3c9d4;border:1px solid #3a4150;font-weight:600;font-size:15px;margin-top:10px}button:disabled{opacity:.6}
-input:focus-visible,button:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}#m{margin-top:14px;min-height:1.4em;color:#ffc9a3;text-align:center}
+input:focus-visible,button:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}#m{margin-top:14px;min-height:1.4em;color:#ffc9a3;text-align:center;white-space:pre-line}
 .ba{height:6px;border-radius:3px;background:#262b36;overflow:hidden;margin-top:18px}.ba i{display:block;height:100%;width:0;background:#ff7a1a;transition:width .15s}[hidden]{display:none!important}</style></head>
 <body><main><img src="icon-192.png" alt=""><h1>TKE MAINTENANCE</h1><div class="s">Passenger Boarding Bridges</div>
 <form id="fl" hidden><label for="l_e">Correo</label><input id="l_e" type="email" autocomplete="username" required><label for="l_p">Contraseña</label><input id="l_p" type="password" autocomplete="current-password" required><button id="be">Entrar</button><button type="button" class="b" id="bo">¿Has olvidado la contraseña?</button></form>
@@ -25,7 +25,10 @@ const script=u=>new Promise((s,n)=>{const x=document.createElement("script");x.s
 const guardada=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)&&/refresh_token/.test(localStorage.getItem(k)||""))}catch(e){return false}};
 const habla=(d,avance,ms)=>new Promise((s,n)=>{const c=new MessageChannel();let t=setTimeout(()=>n(new Error("tiempo")),ms||8000);c.port1.onmessage=e=>{const x=e.data;clearTimeout(t);if(x.n!=null&&!x.ok){t=setTimeout(()=>n(new Error("tiempo")),45000);avance&&avance(x);return}x.error?n(new Error(x.error)):s(x)};reg.active.postMessage(d,[c.port2])});
 async function preparaSW(){if(!("serviceWorker"in navigator)||typeof DecompressionStream=="undefined")throw new Error("Este navegador no sirve para la app. Actualiza el teléfono y usa Safari (iPhone) o Chrome (Android), sin modo privado.");
- reg=await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
+ try{reg=await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})}catch(e){
+  /* 02/01/2027: móvil antiguo o con la fecha mal: no reconoce el certificado de la web. Aceptar el aviso del navegador no sirve: sin certificado válido no se puede instalar */
+  if(/ssl|certificate/i.test(String(e&&e.message||e)))throw new Error("Conexión no segura: este teléfono no reconoce el certificado de la web. Aceptar el aviso no lo arregla. No escribas aquí tu contraseña.\n\n1. Ajustes: pon la fecha y la hora en automático.\n2. Play Store: actualiza Chrome.\n3. Abre la dirección dentro de Chrome, no desde el lector de QR.\n\nSi sigue igual, hazlo con Firefox o usa un teléfono más nuevo.");
+  throw e}
  for(let i=0;i<40;i++){if(reg.active)try{const r=await habla({t:"hola"},null,700);if(r.acceso)return}catch(e){}else await new Promise(r=>setTimeout(r,250));if(i==4)reg.update().catch(()=>{})}
  throw new Error("No se ha podido preparar la app en este teléfono. Cierra la app del todo y ábrela otra vez.")}
 /* tope de aperturas seguidas, para no quedarse dando vueltas si algo falla */
